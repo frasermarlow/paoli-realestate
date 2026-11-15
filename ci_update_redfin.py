@@ -470,19 +470,18 @@ def main():
 
     if not stale_props:
         print(f"All {len(props)} properties have a Redfin check within the last "
-              f"{FRESHNESS_DAYS} days — nothing to do this run.")
-        return
+              f"{FRESHNESS_DAYS} days — no estimates due this run.")
+    else:
+        if len(stale_props) > MAX_UNITS_PER_RUN:
+            print(f"{len(stale_props)} stale; capping this run at the {MAX_UNITS_PER_RUN} oldest "
+                  f"(the rest roll over to next week).")
+            stale_props = stale_props[:MAX_UNITS_PER_RUN]
 
-    if len(stale_props) > MAX_UNITS_PER_RUN:
-        print(f"{len(stale_props)} stale; capping this run at the {MAX_UNITS_PER_RUN} oldest "
-              f"(the rest roll over to next week).")
-        stale_props = stale_props[:MAX_UNITS_PER_RUN]
-
-    print(
-        f"{len(stale_props)} of {len(props)} properties are stale "
-        f"(no successful Redfin check in {FRESHNESS_DAYS}+ days): "
-        f"{', '.join(str(p['unit']) for p in stale_props)}"
-    )
+        print(
+            f"{len(stale_props)} of {len(props)} properties are stale "
+            f"(no successful Redfin check in {FRESHNESS_DAYS}+ days): "
+            f"{', '.join(str(p['unit']) for p in stale_props)}"
+        )
 
     today = date.today().isoformat()
     successes = 0
@@ -526,14 +525,20 @@ def main():
 
         _pace(i, len(stale_props))
 
-    # Check Redfin property pages for new sales not already in data.json
-    # (skip if we already gave up above — Redfin is blocking us either way)
+    # Check every unit's Redfin pages for new sales not already in data.json,
+    # every week — not just the units whose estimates were due, so a sale shows
+    # up within a week. (Skip if we already gave up above — Redfin is blocking us.)
     if blocked:
         discovered = []
     else:
-        print("\nChecking for new sales on Redfin...")
+        if stale_props:
+            # The estimate requests above used up Redfin's burst allowance; let it
+            # refill before the sales check starts its own bursts.
+            print(f"\nPausing {BURST_PAUSE_SECONDS:.0f}s before the sales check")
+            time.sleep(BURST_PAUSE_SECONDS)
+        print(f"\nChecking all {len(props)} units for new sales on Redfin...")
         links = {}
-        discovered = detect_new_sales(stale_props, data.get("sales", []), links)
+        discovered = detect_new_sales(props, data.get("sales", []), links)
         save_discovered_listing_urls(props, links)
         if discovered:
             print(f"Found {len(discovered)} new sale(s) — adding to data.json")
@@ -541,6 +546,21 @@ def main():
             data["sales"].sort(key=lambda s: (s["date"], s["unit"]))
         else:
             print("No new sales detected.")
+
+    if not stale_props:
+        # Sales-check-only week: write data.json (and so publish) only if a sale was found.
+        if discovered:
+            data.setdefault("changelog", []).append({
+                "date": today,
+                "type": "sales_check",
+                "new_sales": len(discovered),
+                "total_sales": len(data["sales"]),
+            })
+            data["zillow_alerts"] = compute_zillow_alerts(data["properties"], data["sales"])
+            data["exported_at"] = f"{today}T00:00:00Z"
+            save_data_json(data)
+        print(f"\nDone: sales check only, {len(discovered)} new sale(s)")
+        return
 
     # Compute stats for changelog
     redfin_vals = [p["redfin"] for p in prop_map.values() if p.get("redfin")]
