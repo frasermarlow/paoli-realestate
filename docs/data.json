@@ -1,5 +1,5 @@
 {
-  "exported_at": "2026-11-09T00:00:00Z",
+  "exported_at": "2026-11-15T00:00:00Z",
   "properties": [
     {
       "unit": 111,
@@ -301,10 +301,10 @@
     {
       "unit": 144,
       "address": "144 Woodgate Lane Paoli PA 19301",
-      "zillow": 505500,
+      "zillow": 509000,
       "redfin": 498563.15,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2085
     },
     {
@@ -418,127 +418,127 @@
     {
       "unit": 157,
       "address": "157 Woodgate Lane Paoli PA 19301",
-      "zillow": 479800,
+      "zillow": 477000,
       "redfin": 469936.7,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2085
     },
     {
       "unit": 158,
       "address": "158 Woodgate Lane Paoli PA 19301",
-      "zillow": 477400,
+      "zillow": 473700,
       "redfin": 482916.06,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2085
     },
     {
       "unit": 159,
       "address": "159 Woodgate Lane Paoli PA 19301",
-      "zillow": 483100,
+      "zillow": 475600,
       "redfin": 499796.24,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2085
     },
     {
       "unit": 160,
       "address": "160 Woodgate Lane Paoli PA 19301",
-      "zillow": 471900,
+      "zillow": 468500,
       "redfin": 487697.14,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2133
     },
     {
       "unit": 161,
       "address": "161 Woodgate Lane Paoli PA 19301",
-      "zillow": 467900,
+      "zillow": 465800,
       "redfin": 514425.29,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2085
     },
     {
       "unit": 162,
       "address": "162 Woodgate Lane Paoli PA 19301",
-      "zillow": 479100,
+      "zillow": 473400,
       "redfin": 471805.61,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2133
     },
     {
       "unit": 163,
       "address": "163 Woodgate Lane Paoli PA 19301",
-      "zillow": 463600,
+      "zillow": 461600,
       "redfin": 485355.12,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2085
     },
     {
       "unit": 164,
       "address": "164 Woodgate Lane Paoli PA 19301",
-      "zillow": 495100,
+      "zillow": 493000,
       "redfin": 496037.49,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2133
     },
     {
       "unit": 165,
       "address": "165 Woodgate Lane Paoli PA 19301",
-      "zillow": 476000,
+      "zillow": 469300,
       "redfin": 477939.92,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2133
     },
     {
       "unit": 166,
       "address": "166 Woodgate Lane Paoli PA 19301",
-      "zillow": 528200,
+      "zillow": 530800,
       "redfin": 524058.08,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2085
     },
     {
       "unit": 167,
       "address": "167 Woodgate Lane Paoli PA 19301",
-      "zillow": 517700,
+      "zillow": 518700,
       "redfin": 480579.33,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2133
     },
     {
       "unit": 168,
       "address": "168 Woodgate Lane Paoli PA 19301",
-      "zillow": 501500,
+      "zillow": 503700,
       "redfin": 527210.85,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2085
     },
     {
       "unit": 169,
       "address": "169 Woodgate Lane Paoli PA 19301",
-      "zillow": 481300,
+      "zillow": 483300,
       "redfin": 447735.72,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2133
     },
     {
       "unit": 170,
       "address": "170 Woodgate Lane Paoli PA 19301",
-      "zillow": 519300,
+      "zillow": 510000,
       "redfin": 542403.74,
       "estimate_date": "2026-10-25",
-      "zillow_date": "2026-02-23",
+      "zillow_date": "2026-11-15",
       "sqft": 2100
     }
   ],
