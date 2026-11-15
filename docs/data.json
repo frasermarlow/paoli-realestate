@@ -8199,6 +8199,16 @@
     ]
   },
   "zillow_alerts": [],
+  "listings": [
+    {
+      "unit": 144,
+      "list_date": "2026-10-29",
+      "asking_price": 509000,
+      "status": "active",
+      "status_date": "2026-10-29",
+      "source": "manual"
+    }
+  ],
   "changelog": [
     {
       "date": "2026-02-25",
@@ -8505,6 +8515,13 @@
       "avg_redfin": 499944,
       "new_sales": 0,
       "total_sales": 240
+    },
+    {
+      "date": "2026-11-15",
+      "type": "listing_update",
+      "listing_notes": [
+        "Unit 144 listed 2026-10-29 at $509,000"
+      ]
     }
   ]
 }

@@ -18,6 +18,7 @@ from datetime import date, timedelta
 import requests
 from bs4 import BeautifulSoup
 
+from listings import classify_event, merge_listings
 from zillow_alerts import compute_zillow_alerts
 
 # --- User-Agent pool (copied from config.py to avoid importing heavy deps) ---
@@ -239,12 +240,25 @@ def _find_woodgate_links(soup):
     return links
 
 
-def _scrape_redfin_sales(url, links_out=None):
+def _parse_history_date(raw):
+    from datetime import datetime as _dt
+    for fmt in ("%b %d, %Y", "%m/%d/%Y"):
+        try:
+            return _dt.strptime(raw, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    return None
+
+
+def _scrape_redfin_sales(url, links_out=None, events_out=None):
     """Scrape recent sale history from a Redfin property page.
 
     Returns a list of {"date": "YYYY-MM-DD", "price": int} dicts for Sold events,
     or None if the page could not be fetched (distinct from "fetched fine, no sales").
     If links_out is a dict, Woodgate property links found on the page are merged into it.
+    If events_out is a list, listing events from the property history (listed,
+    price_change, pending, withdrawn, sold) are appended to it, newest first as
+    on the page: {"date", "event", "price"}.
     """
     from datetime import datetime as _dt
 
@@ -264,6 +278,16 @@ def _scrape_redfin_sales(url, links_out=None):
     for row in soup.select(".BasicTable__row, [data-rf-test-id='sale-history'] tr, tr"):
         cells = row.select(".BasicTable__col, td, th")
         row_text = " ".join(c.get_text(" ", strip=True) for c in cells)
+        if events_out is not None:
+            event_el = row.select_one(".event")
+            kind = classify_event(event_el.get_text(" ", strip=True) if event_el else row_text)
+            ev_date = re.search(r"(\w{3}\s+\d{1,2},\s+\d{4}|\d{1,2}/\d{1,2}/\d{4})", row_text)
+            ev_date = _parse_history_date(ev_date.group(1)) if ev_date else None
+            if kind and ev_date:
+                ev_price = re.search(r"\$([0-9,]+)", row_text)
+                ev_price = int(ev_price.group(1).replace(",", "")) if ev_price else None
+                events_out.append({"date": ev_date, "event": kind,
+                                   "price": ev_price if ev_price and ev_price > 10000 else None})
         if "sold" not in row_text.lower():
             continue
         date_match = re.search(r"(\w{3}\s+\d{1,2},\s+\d{4}|\d{1,2}/\d{1,2}/\d{4})", row_text)
@@ -304,7 +328,7 @@ def _scrape_redfin_sales(url, links_out=None):
     return sales
 
 
-def detect_new_sales(props, existing_sales, links_out=None):
+def detect_new_sales(props, existing_sales, links_out=None, listing_events_out=None):
     """Scrape Redfin sale history for each property and return sales not in existing_sales.
 
     Checks each unit's redfin_url and, when present, its redfin_listing_url (the
@@ -312,6 +336,9 @@ def detect_new_sales(props, existing_sales, links_out=None):
 
     existing_sales: list of {"unit": int, "date": str, "price": int, ...}
     Returns list of new {"unit": int, "date": str, "price": int, "source": "redfin"}.
+    If listing_events_out is a dict, each unit's listing-history events are stored
+    in it as {unit: [events in chronological order]} (from whichever of the unit's
+    pages showed the most events).
     """
     # Match on unit + price within $1000 + date within SALE_DATE_TOLERANCE_DAYS.
     # The same sale shows different dates by source: MLS close date, public-records
@@ -341,7 +368,12 @@ def detect_new_sales(props, existing_sales, links_out=None):
     consecutive_failures = 0
     for i, (unit, url) in enumerate(pages):
         print(f"  [sales check {i+1}/{len(pages)}] Unit {unit}: {url}")
-        scraped = _scrape_redfin_sales(url, links_out)
+        page_events = [] if listing_events_out is not None else None
+        scraped = _scrape_redfin_sales(url, links_out, page_events)
+        if page_events:
+            chronological = sorted(reversed(page_events), key=lambda e: e["date"])
+            if len(chronological) > len(listing_events_out.get(unit, [])):
+                listing_events_out[unit] = chronological
         if scraped is None:
             consecutive_failures += 1
             scraped = []
@@ -528,6 +560,7 @@ def main():
     # Check every unit's Redfin pages for new sales not already in data.json,
     # every week — not just the units whose estimates were due, so a sale shows
     # up within a week. (Skip if we already gave up above — Redfin is blocking us.)
+    listing_events = {}
     if blocked:
         discovered = []
     else:
@@ -538,7 +571,7 @@ def main():
             time.sleep(BURST_PAUSE_SECONDS)
         print(f"\nChecking all {len(props)} units for new sales on Redfin...")
         links = {}
-        discovered = detect_new_sales(props, data.get("sales", []), links)
+        discovered = detect_new_sales(props, data.get("sales", []), links, listing_events)
         save_discovered_listing_urls(props, links)
         if discovered:
             print(f"Found {len(discovered)} new sale(s) — adding to data.json")
@@ -547,19 +580,33 @@ def main():
         else:
             print("No new sales detected.")
 
+    # Update on-the-market units from the same pages' listing history, and close
+    # any open listing that now has a sale recorded.
+    old_listings = data.get("listings", [])
+    data["listings"], listing_notes = merge_listings(
+        old_listings, listing_events, data.get("sales", []), today)
+    for note in listing_notes:
+        print(f"  LISTING: {note}")
+    listings_changed = data["listings"] != old_listings
+
     if not stale_props:
-        # Sales-check-only week: write data.json (and so publish) only if a sale was found.
-        if discovered:
-            data.setdefault("changelog", []).append({
+        # Sales-check-only week: write data.json (and so publish) only if a sale
+        # was found or a listing changed.
+        if discovered or listings_changed:
+            entry = {
                 "date": today,
                 "type": "sales_check",
                 "new_sales": len(discovered),
                 "total_sales": len(data["sales"]),
-            })
+            }
+            if listing_notes:
+                entry["listing_notes"] = listing_notes
+            data.setdefault("changelog", []).append(entry)
             data["zillow_alerts"] = compute_zillow_alerts(data["properties"], data["sales"])
             data["exported_at"] = f"{today}T00:00:00Z"
             save_data_json(data)
-        print(f"\nDone: sales check only, {len(discovered)} new sale(s)")
+        print(f"\nDone: sales check only, {len(discovered)} new sale(s), "
+              f"{len(listing_notes)} listing change(s)")
         return
 
     # Compute stats for changelog
@@ -579,6 +626,8 @@ def main():
         "new_sales": len(discovered),
         "total_sales": current_sales_count,
     }
+    if listing_notes:
+        entry["listing_notes"] = listing_notes
     changelog.append(entry)
     data["changelog"] = changelog
 

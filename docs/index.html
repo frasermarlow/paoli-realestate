@@ -48,6 +48,24 @@
     .section-title { font-size: 1.2rem; font-weight: 700; color: #1a1a2e; margin: 2rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid #e2e8f0; }
     .section-title:first-of-type { margin-top: 0.5rem; }
 
+    .listings-scroll { overflow-x: auto; }
+    .listings-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .listings-table th, .listings-table td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+    .listings-table th { background: #f8fafc; font-weight: 600; color: #1a1a2e; font-size: 0.78rem; }
+    .listings-table td.num, .listings-table th.num { text-align: right; }
+    .listings-table h4 { font-size: 0.9rem; }
+    .listings-sub { font-size: 0.9rem; font-weight: 600; color: #1a1a2e; margin: 1.25rem 0 0.5rem; }
+    .listings-empty { font-size: 0.9rem; color: #666; }
+    .listings-note { font-size: 0.75rem; color: #888; margin-top: 0.75rem; line-height: 1.5; }
+    .status-badge { display: inline-block; padding: 0.1rem 0.45rem; border-radius: 3px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+    .status-badge.active { background: #ffedd5; color: #9a3412; }
+    .status-badge.pending { background: #ede9fe; color: #5b21b6; }
+    .status-badge.sold { background: #dcfce7; color: #166534; }
+    .status-badge.withdrawn { background: #f1f5f9; color: #475569; }
+    .diff-up { color: #b45309; }
+    .diff-down { color: #15803d; }
+    .changelog .cl-tag.listing { background: #7c2d12; color: #fdba74; }
+
     footer { background: #1a1a2e; color: #ccc; padding: 2rem; margin-top: 2rem; }
     footer .container { padding: 0; }
     footer h3 { color: #fff; font-size: 1rem; margin-bottom: 1rem; }
@@ -98,6 +116,10 @@
       <span class="hint">Comma-separated units or ranges. Press Enter to apply.</span>
     </div>
     <h3 class="section-title">Unit Sales Information</h3>
+    <div class="chart-card">
+      <h2>On the Market</h2>
+      <div id="listings-panel"></div>
+    </div>
     <div class="chart-card">
       <h2>Median Sale Price by Year</h2>
       <div id="median-price-chart"></div>
@@ -275,6 +297,7 @@
       if (!_data) return;
       renderAlerts(_data);
       renderStats(_data);
+      renderListings(_data);
       renderSalesChart(_data);
       renderEstimatesChart(_data);
       renderPricePerSqftChart(_data);
@@ -321,6 +344,88 @@
       return properties.filter(p => _selectedUnits.has(p.unit));
     }
 
+    // Listings: units on the market (status active or pending) and closed ones.
+    function filterListings(data) {
+      const listings = data.listings || [];
+      if (!_selectedUnits) return listings;
+      return listings.filter(l => _selectedUnits.has(l.unit));
+    }
+
+    function openListings(data) {
+      return filterListings(data).filter(l => l.status === 'active' || l.status === 'pending');
+    }
+
+    const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
+    const isoToday = () => new Date().toISOString().slice(0, 10);
+
+    function pctDiff(value, base) {
+      if (!value || !base) return '—';
+      const pct = (value - base) / base * 100;
+      const cls = pct >= 0 ? 'diff-up' : 'diff-down';
+      return `<span class="${cls}">${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</span>`;
+    }
+
+    function renderListings(data) {
+      const el = document.getElementById('listings-panel');
+      const open = openListings(data).slice().sort((a, b) => a.list_date.localeCompare(b.list_date));
+      const today = isoToday();
+      const closed = filterListings(data)
+        .filter(l => (l.status === 'sold' || l.status === 'withdrawn') && daysBetween(l.status_date, today) <= 365)
+        .sort((a, b) => b.status_date.localeCompare(a.status_date));
+      const propByUnit = Object.fromEntries(data.properties.map(p => [p.unit, p]));
+      const badge = s => `<span class="status-badge ${s}">${s === 'pending' ? 'Under contract' : s}</span>`;
+
+      let html = '';
+      if (open.length === 0) {
+        html += `<p class="listings-empty">No ${_selectedUnits ? 'selected ' : ''}units are on the market right now.</p>`;
+      } else {
+        const rows = open.map(l => {
+          const p = propByUnit[l.unit] || {};
+          const ests = [p.zillow, p.redfin].filter(v => v != null);
+          const avg = ests.length ? ests.reduce((a, b) => a + b, 0) / ests.length : null;
+          return `<tr>
+            <td><strong>Unit ${l.unit}</strong></td>
+            <td>${badge(l.status)}</td>
+            <td>${l.list_date}</td>
+            <td class="num">${daysBetween(l.list_date, today)}</td>
+            <td class="num"><strong>${fmt(l.asking_price)}</strong></td>
+            <td class="num">${p.zillow != null ? fmt(Math.round(p.zillow)) : '—'}</td>
+            <td class="num">${p.redfin != null ? fmt(Math.round(p.redfin)) : '—'}</td>
+            <td class="num">${pctDiff(l.asking_price, avg)}</td>
+          </tr>`;
+        }).join('');
+        html += `<div class="listings-scroll"><table class="listings-table">
+          <thead><tr><th>Unit</th><th>Status</th><th>Listed</th><th class="num">Days on market</th>
+            <th class="num">Asking price</th><th class="num">Zillow</th><th class="num">Redfin</th>
+            <th class="num">Asking vs avg estimate</th></tr></thead>
+          <tbody>${rows}</tbody></table></div>`;
+      }
+
+      if (closed.length) {
+        const rows = closed.map(l => {
+          const outcome = l.status === 'sold'
+            ? `Sold ${l.status_date} for ${fmt(l.sale_price)}`
+            : `Withdrawn ${l.status_date}`;
+          return `<tr>
+            <td><strong>Unit ${l.unit}</strong></td>
+            <td>${badge(l.status)}</td>
+            <td>${l.list_date}</td>
+            <td class="num">${fmt(l.asking_price)}</td>
+            <td>${outcome}</td>
+            <td class="num">${l.status === 'sold' ? pctDiff(l.sale_price, l.asking_price) : '—'}</td>
+          </tr>`;
+        }).join('');
+        html += `<p class="listings-sub">Closed in the last 12 months</p>
+          <div class="listings-scroll"><table class="listings-table">
+          <thead><tr><th>Unit</th><th>Status</th><th>Listed</th><th class="num">Asking price</th>
+            <th>Outcome</th><th class="num">Sale vs asking</th></tr></thead>
+          <tbody>${rows}</tbody></table></div>`;
+      }
+
+      html += `<p class="listings-note">Asking prices are what the seller is asking, not sale prices. Zillow and Redfin columns are the latest captured estimates; an estimate captured while a unit is listed may already lean toward the asking price.</p>`;
+      el.innerHTML = html;
+    }
+
     function renderStats(data) {
       const props = filterProperties(data.properties);
       const sales = filterSales(data.sales);
@@ -335,6 +440,7 @@
         <div class="stat"><div class="label">Units${_selectedUnits ? ' Shown' : ' Tracked'}</div><div class="value">${props.length}${filterNote}</div></div>
         <div class="stat"><div class="label">Avg Zillow Estimate</div><div class="value">${zEstimates.length ? fmt(Math.round(avgZ)) : 'N/A'}</div></div>
         <div class="stat"><div class="label">Avg Redfin Estimate</div><div class="value">${rEstimates.length ? fmt(Math.round(avgR)) : 'N/A'}</div></div>
+        <div class="stat"><div class="label">On the Market</div><div class="value">${openListings(data).length}</div></div>
         <div class="stat"><div class="label">Total Sales</div><div class="value">${sales.length}</div></div>
         <div class="stat"><div class="label">Last Sale</div><div class="value">${latestSale ? latestSale.date : 'N/A'}</div></div>
       `;
@@ -406,6 +512,40 @@
             hoverinfo: 'skip',
           });
         }
+      }
+
+      // Units on the market: asking price at the listing date, in a different
+      // colour and labelled so it isn't read as a sale. Not part of the trend line.
+      const open = openListings(data);
+      open.forEach(l => {
+        const prior = byUnit[l.unit];
+        if (prior && prior.length) {
+          const last = prior[prior.length - 1];
+          traces.push({
+            x: [last.date, l.list_date], y: [last.price, l.asking_price],
+            mode: 'lines',
+            line: { color: '#f97316', width: 1.5, dash: 'dot' },
+            showlegend: false,
+            hoverinfo: 'skip',
+          });
+        }
+      });
+      if (open.length) {
+        traces.push({
+          x: open.map(l => l.list_date),
+          y: open.map(l => l.asking_price),
+          text: open.map(l => `Unit ${l.unit} · listed ${l.list_date} (asking)`),
+          textposition: 'top left', // newest dates sit at the right edge, so label leftward
+          textfont: { color: '#c2410c', size: 11 },
+          hovertext: open.map(l =>
+            `Unit ${l.unit}<br>Listed ${l.list_date}<br>Asking ${fmt(l.asking_price)}` +
+            `<br><i>Asking price, not a sale${l.status === 'pending' ? ' · under contract' : ''}</i>`),
+          hoverinfo: 'text',
+          mode: 'markers+text',
+          type: 'scatter',
+          marker: { color: '#f97316', size: 12, symbol: 'diamond', line: { color: '#9a3412', width: 1 } },
+          name: 'Asking price (on market)',
+        });
       }
 
       Plotly.newPlot('sales-chart', traces, {
@@ -498,7 +638,21 @@
         hoverinfo: 'text',
       };
 
-      Plotly.newPlot('estimates-chart', [...wickTraces, lowTrace, highTrace, avgTrace], {
+      const shownUnits = new Set(props.map(p => p.unit));
+      const listed = openListings(data).filter(l => shownUnits.has(l.unit));
+      const askingTrace = {
+        x: listed.map(l => l.unit.toString()),
+        y: listed.map(l => l.asking_price),
+        mode: 'markers',
+        marker: { color: '#f97316', size: 12, symbol: 'diamond', line: { color: '#9a3412', width: 1 } },
+        name: 'Asking price (on market)',
+        text: listed.map(l => `Unit ${l.unit}<br>On the market since ${l.list_date}<br>Asking ${fmt(l.asking_price)}`),
+        hoverinfo: 'text',
+      };
+      const estimateTraces = [...wickTraces, lowTrace, highTrace, avgTrace];
+      if (listed.length) estimateTraces.push(askingTrace);
+
+      Plotly.newPlot('estimates-chart', estimateTraces, {
         xaxis: { title: 'Unit Number', type: 'category', dtick: 1 },
         yaxis: { title: 'Estimated Value', tickprefix: '$', tickformat: ',.0f' },
         margin: { t: 20, r: 30 },
@@ -1100,6 +1254,9 @@
           parts.push(`Redfin estimates updated: ${entry.redfin_updated} of ${entry.redfin_updated + entry.redfin_failed}`);
           if (entry.avg_redfin) parts.push(`&middot; Avg Redfin: ${fmt(entry.avg_redfin)}`);
           if (entry.redfin_failed > 0) parts.push(`&middot; ${entry.redfin_failed} failed`);
+        }
+        if (entry.listing_notes && entry.listing_notes.length) {
+          parts.push(`<span class="cl-tag listing">Listings</span>${entry.listing_notes.join(' &middot; ')}`);
         }
         if (entry.new_sales > 0) {
           parts.push(`<span class="cl-tag sale">Sales</span><span class="cl-new-sales">${entry.new_sales} new sale${entry.new_sales > 1 ? 's' : ''} recorded</span>`);

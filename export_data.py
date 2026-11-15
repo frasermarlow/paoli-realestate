@@ -162,11 +162,15 @@ def main():
 
     zillow_alerts = compute_zillow_alerts(properties, merged)
 
-    # Preserve existing changelog from data.json (maintained by ci_update_redfin.py)
+    # Preserve the changelog and listings from data.json (maintained by
+    # ci_update_redfin.py and by hand; neither lives in the database)
     existing_changelog = []
+    existing_listings = []
     if os.path.exists(OUTPUT_PATH):
         with open(OUTPUT_PATH) as f:
-            existing_changelog = json.load(f).get("changelog", [])
+            existing = json.load(f)
+        existing_changelog = existing.get("changelog", [])
+        existing_listings = existing.get("listings", [])
 
     data = {
         "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -174,6 +178,7 @@ def main():
         "sales": merged,
         "taxes": taxes,
         "zillow_alerts": zillow_alerts,
+        "listings": existing_listings,
         "changelog": existing_changelog,
     }
 
