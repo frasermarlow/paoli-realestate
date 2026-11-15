@@ -301,7 +301,7 @@
     {
       "unit": 144,
       "address": "144 Woodgate Lane Paoli PA 19301",
-      "zillow": 509000,
+      "zillow": null,
       "redfin": 498563.15,
       "estimate_date": "2026-10-25",
       "zillow_date": "2026-11-15",

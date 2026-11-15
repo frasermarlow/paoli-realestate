@@ -84,13 +84,19 @@ def redfin_job_running():
 
 
 def record(unit, price, session):
-    """Append to the history database, then update the dashboard data."""
-    from db import Property, add_estimate
+    """Append to the history database, then update the dashboard data.
 
-    prop = session.query(Property).filter_by(unit_number=str(unit)).first()
-    if prop is None:
-        raise ValueError(f"Unit {unit} is not in the database")
-    add_estimate(session, prop.id, "zillow", price)
+    price None means Zillow shows "Zestimate: Not available" (common while a unit
+    is listed): the dashboard value is cleared and marked checked today, and
+    nothing is added to the history database.
+    """
+    if price is not None:
+        from db import Property, add_estimate
+
+        prop = session.query(Property).filter_by(unit_number=str(unit)).first()
+        if prop is None:
+            raise ValueError(f"Unit {unit} is not in the database")
+        add_estimate(session, prop.id, "zillow", price)
 
     today = date.today().isoformat()
     data = load_data()  # re-read so we never write back an older copy
@@ -103,17 +109,19 @@ def record(unit, price, session):
 
 
 def prompt_for_price(prop):
-    """Return a validated price, 'skip', or 'quit'."""
+    """Return a validated price, 'na' (Zestimate not available), 'skip', or 'quit'."""
     prior = prop.get("zillow")
     while True:
         try:
-            answer = input(f"  Zestimate (s = skip, q = quit) [last: {prior}]: ").strip()
+            answer = input(f"  Zestimate (n = not available, s = skip, q = quit) [last: {prior}]: ").strip()
         except EOFError:
             return "quit"
         if answer.lower() in ("q", "quit"):
             return "quit"
         if answer.lower() in ("s", "skip"):
             return "skip"
+        if answer.lower() in ("n", "na", "n/a"):
+            return "na"
         price = parse_price(answer)
         if price is None or not MIN_PLAUSIBLE <= price <= MAX_PLAUSIBLE:
             print(f"  Enter a price between ${MIN_PLAUSIBLE:,} and ${MAX_PLAUSIBLE:,}.")
@@ -165,6 +173,11 @@ def enter_batch(due, alerted, urls, limit):
             if result == "quit":
                 break
             if result == "skip":
+                continue
+            if result == "na":
+                record(unit, None, session)
+                saved += 1
+                print("  Saved as not available (read the labelled Zestimate, not the list price)")
                 continue
             record(unit, result, session)
             saved += 1
